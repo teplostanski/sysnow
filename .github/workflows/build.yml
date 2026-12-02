@@ -1,0 +1,145 @@
+name: Build Linux binaries
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux ${{ matrix.arch }} (${{ matrix.libc }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+        libc: [glibc, musl]
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      ARTIFACT: sysnow-linux-${{ matrix.arch }}-${{ matrix.libc }}
+      TARGET: bun-linux-${{ matrix.arch }}${{ matrix.libc == 'musl' && '-musl' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - name: Compile executable
+        run: |
+          mkdir -p dist
+          bun build --compile --minify --target="$TARGET" ./src/cli.ts --outfile=./dist/sysnow
+
+      - name: Smoke test on glibc
+        if: matrix.libc == 'glibc'
+        run: |
+          ./dist/sysnow --help
+          ./dist/sysnow
+
+      - name: Smoke test on musl
+        if: matrix.libc == 'musl'
+        run: |
+          docker run --rm -v "$PWD/dist:/app:ro" alpine:3.23 sh -ec '
+            apk add --no-cache libstdc++ libgcc
+            /app/sysnow --help
+            /app/sysnow
+          '
+
+      - name: Calculate checksum
+        working-directory: dist
+        run: |
+          sha256sum sysnow > sysnow.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: |
+            dist/sysnow
+            dist/sysnow.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Upload release binaries
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sysnow-linux-*
+          path: artifacts
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          for artifact in artifacts/sysnow-linux-*; do
+            name=$(basename "$artifact")
+            mv "$artifact/sysnow" "release/$name"
+            (cd release && sha256sum "$name" > "$name.sha256")
+          done
+
+      - name: Upload to published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" release/* --clobber
+
+  aur:
+    name: Prepare AUR package
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sysnow-linux-*-glibc
+          path: artifacts
+
+      - name: Generate PKGBUILD
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/prepare-aur.js "$RELEASE_TAG" artifacts dist/aur
+
+      - name: Generate metadata and validate package
+        run: |
+          cp artifacts/sysnow-linux-x64-glibc/sysnow dist/aur/sysnow-linux-x64-glibc
+          cp LICENSE dist/aur/LICENSE
+          docker run --rm -v "$PWD/dist/aur:/work" archlinux:base-devel bash -euc '
+            useradd -m builder
+            chown -R builder:builder /work
+            cd /work
+            su builder -c "makepkg --printsrcinfo > .SRCINFO"
+            su builder -c "makepkg --noconfirm"
+            ./pkg/sysnow-bin/usr/bin/sysnow --help
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sysnow-bin-aur
+          path: |
+            dist/aur/PKGBUILD
+            dist/aur/.SRCINFO
+            dist/aur/*.pkg.tar.zst
+          include-hidden-files: true
+          if-no-files-found: error

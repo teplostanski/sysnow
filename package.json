@@ -1,0 +1,30 @@
+{
+  "name": "sysnow",
+  "version": "0.0.1",
+  "description": "A lightweight Linux CLI that brings distro details, CPU, memory, swap, and disk usage into one clear view.",
+  "license": "MIT",
+  "author": "Teplostanski Igor (https://github.com/teplostanski)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/teplostanski/sysnow.git"
+  },
+  "homepage": "https://github.com/teplostanski/sysnow#readme",
+  "bugs": "https://github.com/teplostanski/sysnow/issues",
+  "packageManager": "pnpm@12.25.1",
+  "os": ["linux"],
+  "files": ["src/cli.ts", "assets/screenshot.png"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/cli.ts",
+    "screenshot": "bun run scripts/screenshot.js"
+  },
+  "bin": {
+    "sysnow": "./src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}
