@@ -111,7 +111,8 @@ The image is saved to `assets/screenshot.png`.
 The packaging workflow prepares `sysnow-bin` for x86_64 and aarch64 from the
 glibc release binaries. It generates `PKGBUILD` and `.SRCINFO`, validates an
 x86_64 Arch package, and uploads the result as the `sysnow-bin-aur` Actions artifact.
-It does not publish to AUR yet.
+After validation, a separate job automatically commits and pushes `PKGBUILD`
+and `.SRCINFO` to AUR using the `AUR_SSH_PRIVATE_KEY` repository secret.
 See [AUR packaging](packaging/aur/README.md) for details.
 
 ## npm releases

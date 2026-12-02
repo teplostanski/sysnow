@@ -1,0 +1,61 @@
+name: Publish to npm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      prerelease: ${{ steps.publish.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - uses: teplostanski/actions/npm-dist-tag@v1
+        id: dist-tag
+
+      - uses: teplostanski/actions/npm-release@v1
+        id: publish
+        with:
+          dist-tag: ${{ steps.dist-tag.outputs.tag }}
+          prepare-command: |
+            bun run src/cli.ts --help
+            bun run src/cli.ts
+            npm pack --dry-run
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ needs.publish.outputs.prerelease == 'true' }}
+
+  linux-release:
+    needs: [publish, github-release]
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
+    with:
+      release-tag: ${{ github.ref_name }}
+      prerelease: ${{ needs.publish.outputs.prerelease == 'true' }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}

@@ -2,10 +2,22 @@ name: Build Linux binaries
 
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+      prerelease:
+        type: boolean
+        default: false
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -73,7 +85,7 @@ jobs:
 
   release:
     name: Upload release binaries
-    if: github.event_name == 'release'
+    if: inputs.release-tag || github.event_name == 'release'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -97,12 +109,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.release-tag || github.event.release.tag_name }}
         run: gh release upload "$RELEASE_TAG" release/* --clobber
 
   aur:
     name: Prepare AUR package
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    if: (inputs.release-tag || github.event_name == 'release') && !(inputs.prerelease || github.event.release.prerelease)
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -118,7 +130,7 @@ jobs:
 
       - name: Generate PKGBUILD
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.release-tag || github.event.release.tag_name }}
         run: node scripts/prepare-aur.js "$RELEASE_TAG" artifacts dist/aur
 
       - name: Generate metadata and validate package
@@ -143,3 +155,28 @@ jobs:
             dist/aur/*.pkg.tar.zst
           include-hidden-files: true
           if-no-files-found: error
+
+  aur-publish:
+    name: Publish to AUR
+    if: (inputs.release-tag || github.event_name == 'release') && !(inputs.prerelease || github.event.release.prerelease)
+    needs: aur
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: aur-sysnow-bin
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sysnow-bin-aur
+          path: dist/aur
+
+      - name: Publish packaging metadata
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          RELEASE_TAG: ${{ inputs.release-tag || github.event.release.tag_name }}
+        run: bash scripts/publish-aur.sh dist/aur

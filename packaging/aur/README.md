@@ -8,7 +8,8 @@ The package uses the MIT license declared in `package.json` and the repository's
 unsupported release tags, version mismatches, and binaries with the wrong ELF architecture.
 Stable release tags must be `X.Y.Z` or `vX.Y.Z` and match `package.json`.
 
-After a stable GitHub Release is published, the `aur` job waits for all release
+After the npm workflow creates a stable GitHub Release and calls the Linux
+workflow, or a release is published manually, the `aur` job waits for all release
 binaries to be uploaded, generates `PKGBUILD` and `.SRCINFO`, and builds the
 x86_64 package in an Arch Linux container. The `sysnow-bin-aur` Actions artifact
 contains those metadata files and the tested `.pkg.tar.zst` package.
@@ -39,3 +40,27 @@ embedded Bun executable. It must run as a regular user on Arch Linux.
 
 AUR publication requires an AUR account with an SSH public key registered in
 its settings. Keep the corresponding private key out of this repository.
+
+## Automatic publication
+
+Add the dedicated, unencrypted private key as the GitHub Actions repository
+secret `AUR_SSH_PRIVATE_KEY`. Its public key must be registered with your AUR
+account. No passphrase secret is needed.
+
+The separate `aur-publish` job runs after package validation for stable GitHub
+Releases. It clones `ssh://aur@aur.archlinux.org/sysnow-bin.git`, updates only
+`PKGBUILD` and `.SRCINFO`, commits as `github-actions[bot]`, and pushes to `master`.
+The first push also creates the AUR package if the name is available and the
+account has permission to publish it. Later updates require maintainer access.
+
+An identical rerun creates no commit. An older version or changed metadata for
+an already published version is rejected. Publication jobs are serialized.
+If publication alone fails, use **Re-run failed jobs** to retry it without
+rebuilding or uploading the release binaries again.
+
+The AUR SSH host key is pinned in `known_hosts`; a changed host key causes
+publication to fail. The ED25519 fingerprint is
+`SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4`.
+It was checked against the host key reported in the
+[Arch Linux mailing list](https://lists.archlinux.org/archives/list/aur-general%40lists.archlinux.org/thread/QGMGBWYKYV65N3XWACC4J66CMNKMIDSR/).
+Review any future key rotation before updating the pinned key.
