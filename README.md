@@ -52,6 +52,12 @@ rm "$HOME/.local/bin/sysnow"
 
 ## Running from source
 
+Install development dependencies once to enable the Husky hooks:
+
+```sh
+pnpm install --frozen-lockfile
+```
+
 ```sh
 bun run start
 ```
@@ -121,6 +127,10 @@ and `.SRCINFO` to AUR using the `AUR_SSH_PRIVATE_KEY` repository secret.
 See [AUR packaging](packaging/aur/README.md) for details.
 
 ## npm releases
+
+The Husky `pre-push` hook checks every pushed `v*` tag against the `package.json`
+version in its referenced commit, including annotated tags. A mismatch blocks
+the push locally. Branch pushes, other tags, and tag deletions are not checked.
 
 The `npm-release.yml` workflow uses
 [teplostanski/actions](https://github.com/teplostanski/actions) to publish on

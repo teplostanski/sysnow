@@ -11,13 +11,19 @@
   "homepage": "https://github.com/teplostanski/sysnow#readme",
   "bugs": "https://github.com/teplostanski/sysnow/issues",
   "packageManager": "pnpm@12.25.1",
-  "os": ["linux"],
-  "files": ["src/cli.ts", "assets/screenshot.png"],
+  "os": [
+    "linux"
+  ],
+  "files": [
+    "src/cli.ts",
+    "assets/screenshot.png"
+  ],
   "publishConfig": {
     "access": "public"
   },
   "type": "module",
   "scripts": {
+    "prepare": "husky",
     "start": "bun run src/cli.ts",
     "screenshot": "bun run scripts/screenshot.js"
   },
@@ -25,6 +31,7 @@
     "sysnow": "./src/cli.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.11",
+    "husky": "^9.1.7"
   }
 }
