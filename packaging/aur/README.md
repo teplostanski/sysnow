@@ -13,7 +13,7 @@ workflow, or a release is published manually, the `aur` job waits for all releas
 binaries to be uploaded, generates `PKGBUILD` and `.SRCINFO`, and builds the
 x86_64 package in an Arch Linux container. The `sysnow-bin-aur` Actions artifact
 contains those metadata files and the tested `.pkg.tar.zst` package.
-The binary checksums are generated from the same artifacts uploaded to the release.
+Archive checksums are generated from the exact `.tar.gz` files uploaded to the release.
 The license is fetched from the release tag and its checksum is generated from
 that tag's checked-out `LICENSE` file. Do not move release tags or replace assets
 with different binaries after publishing AUR metadata.
@@ -24,7 +24,8 @@ for local installation and verification.
 
 To regenerate a recipe locally, first download and extract the two glibc Actions
 artifacts into directories named `sysnow-linux-x64-glibc` and
-`sysnow-linux-arm64-glibc` inside `artifacts/`. Each directory must contain `sysnow`.
+`sysnow-linux-arm64-glibc` inside `artifacts/`. Each directory must contain its
+`sysnow-linux-<arch>-glibc.tar.gz` archive. Leave the archives compressed.
 Then, from the project root:
 
 ```sh
@@ -34,8 +35,8 @@ makepkg --printsrcinfo > .SRCINFO
 makepkg
 ```
 
-`makepkg` downloads the release binary for the current architecture and the
-license, verifies their checksums, and packages them without stripping the
+`makepkg` downloads the release archive for the current architecture and the
+license, verifies their checksums, extracts `sysnow`, and packages it without stripping the
 embedded Bun executable. It must run as a regular user on Arch Linux.
 
 AUR publication requires an AUR account with an SSH public key registered in

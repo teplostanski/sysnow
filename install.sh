@@ -13,7 +13,7 @@ case "$(uname -m)" in
   *) fail 'Supported architectures: x86_64 and aarch64.' ;;
 esac
 
-for tool in curl sha256sum mktemp; do
+for tool in curl sha256sum mktemp tar gzip; do
   command -v "$tool" >/dev/null 2>&1 || fail "Required command not found: $tool"
 done
 
@@ -28,18 +28,18 @@ fi
 
 : "${HOME:?HOME must be set}"
 bin_dir="$HOME/.local/bin"
-asset="sysnow-linux-$arch-$libc"
+asset="sysnow-linux-$arch-$libc.tar.gz"
 mkdir -p "$bin_dir"
 work_dir=$(mktemp -d "$bin_dir/.sysnow-install.XXXXXXXX")
 cleanup() {
-  rm -f "$work_dir/$asset" "$work_dir/$asset.sha256"
+  rm -f "$work_dir/$asset" "$work_dir/$asset.sha256" "$work_dir/sysnow"
   rmdir "$work_dir"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 base_url='https://github.com/teplostanski/sysnow/releases'
-printf 'Downloading %s...\n' "$asset"
+printf 'Resolving latest release...\n'
 # Resolve latest once so both downloads refer to the same release.
 latest_url=$(curl --fail --silent --show-error --location \
   --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 \
@@ -49,21 +49,27 @@ case "$latest_url" in
   *) fail 'Could not resolve the latest release.' ;;
 esac
 release_url="$base_url/download/$tag"
+printf 'Fetching checksum for %s...\n' "$tag"
 curl --fail --silent --show-error --location \
   --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 \
   --output "$work_dir/$asset.sha256" "$release_url/$asset.sha256"
-curl --fail --silent --show-error --location \
+printf 'Downloading %s (%s)...\n' "$asset" "$tag"
+curl --fail --progress-bar --show-error --location \
   --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 300 \
   --output "$work_dir/$asset" "$release_url/$asset"
 
 # Accept exactly one checksum for the expected asset, never arbitrary paths.
+printf 'Verifying SHA-256...\n'
 checksum=$(cat "$work_dir/$asset.sha256")
-printf '%s\n' "$checksum" | LC_ALL=C grep -Eq "^[0-9a-f]{64}  $asset$" \
-  || fail 'Invalid checksum file.'
-[ "$(printf '%s\n' "$checksum" | wc -l)" -eq 1 ] || fail 'Invalid checksum file.'
+digest=${checksum%% *}
+printf '%s\n' "$digest" | LC_ALL=C grep -Eq '^[0-9a-f]{64}$' || fail 'Invalid checksum file.'
+[ "$checksum" = "$digest  $asset" ] || fail 'Invalid checksum file.'
 (cd "$work_dir" && sha256sum -c "$asset.sha256")
-chmod 755 "$work_dir/$asset"
-mv -f "$work_dir/$asset" "$bin_dir/sysnow"
+printf 'Extracting sysnow...\n'
+tar -xOzf "$work_dir/$asset" sysnow > "$work_dir/sysnow"
+[ -s "$work_dir/sysnow" ] || fail 'Archive contains no executable.'
+chmod 755 "$work_dir/sysnow"
+mv -f "$work_dir/sysnow" "$bin_dir/sysnow"
 printf 'Installed sysnow to %s/sysnow\n' "$bin_dir"
 case ":${PATH:-}:" in
   *":$bin_dir:"*) printf 'Run: sysnow\n' ;;

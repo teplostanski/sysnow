@@ -1,5 +1,9 @@
 # sysnow
 
+[![npm](https://img.shields.io/npm/v/sysnow?logo=npm&label=npm)](https://www.npmjs.com/package/sysnow)
+[![AUR](https://img.shields.io/aur/version/sysnow-bin?logo=archlinux&label=AUR)](https://aur.archlinux.org/packages/sysnow-bin)
+[![GitHub Release](https://img.shields.io/github/v/release/teplostanski/sysnow?logo=github&label=release)](https://github.com/teplostanski/sysnow/releases/latest)
+
 A lightweight Linux CLI that brings distro details, CPU, memory, swap, and disk usage into one clear view.
 
 ![sysnow: Linux, CPU, disk, RAM, and swap information](assets/screenshot.png)
@@ -26,9 +30,10 @@ Install the latest version for the current user in `~/.local/bin`:
 curl -fsSL https://raw.githubusercontent.com/teplostanski/sysnow/main/install.sh | sh
 ```
 
-The script detects the architecture and libc, downloads the binary from the latest
-stable GitHub Release, and verifies its SHA-256 checksum before replacing the file.
-Requires `curl` and `sha256sum`. Installation does not require sudo or Bun.
+The script detects the architecture and libc, downloads a gzip-compressed archive
+from the latest stable GitHub Release, verifies its SHA-256 checksum, and extracts
+the executable before replacing the installed file.
+Requires `curl`, `sha256sum`, `tar`, and `gzip`. Installation does not require sudo or Bun.
 The musl build requires `libstdc++` and `libgcc`.
 The command will work once the first stable release is published and CI finishes
 uploading its files. The script URL assumes the `main` branch.
@@ -78,22 +83,22 @@ of the `Build Linux binaries` workflow:
 | x64 | `sysnow-linux-x64-glibc` | `sysnow-linux-x64-musl` |
 | ARM64 | `sysnow-linux-arm64-glibc` | `sysnow-linux-arm64-musl` |
 
-The `sysnow` executable and `sysnow.sha256` checksum are available under Artifacts
-in the corresponding Actions run. Bun is not required to run the executable.
-There is no tar packaging; downloading an artifact through the GitHub interface
-produces a ZIP file. After extraction, add execute permission.
+Each Actions artifact contains `sysnow-linux-<arch>-<libc>.tar.gz` and its
+`.tar.gz.sha256` checksum. The archive contains the `sysnow` executable and
+preserves execute permission. Bun is not required to run it.
+Downloading an artifact through the GitHub interface produces an outer ZIP file.
 Builds are tested on their native architecture: glibc on Ubuntu and musl in an
 Alpine container. The musl build requires `libstdc++` and `libgcc`.
 
 When a GitHub Release is published, CI also builds all four variants and uploads
-individual `sysnow-linux-<arch>-<libc>` binaries with `.sha256` files to that release.
+`sysnow-linux-<arch>-<libc>.tar.gz` archives with `.tar.gz.sha256` files to that release.
 The installation script uses these files.
 
 For Linux x64 with glibc, after downloading and extracting the Actions artifact:
 
 ```sh
-sha256sum -c sysnow.sha256
-chmod +x sysnow
+sha256sum -c sysnow-linux-x64-glibc.tar.gz.sha256
+tar -xzf sysnow-linux-x64-glibc.tar.gz
 ./sysnow
 ```
 
@@ -147,6 +152,4 @@ Linux release binaries and AUR packaging remain in the separate
 
 ## License
 
-[MIT](LICENSE)
-
-Copyright (c) 2026-present Teplostanski Igor (https://github.com/teplostanski)
+[MIT](LICENSE) 2026-present [Teplostanski Igor](https://github.com/teplostanski)

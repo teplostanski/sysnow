@@ -69,17 +69,18 @@ jobs:
             /app/sysnow
           '
 
-      - name: Calculate checksum
+      - name: Compress executable and calculate checksum
         working-directory: dist
         run: |
-          sha256sum sysnow > sysnow.sha256
+          tar -cf - sysnow | gzip -9 > "$ARTIFACT.tar.gz"
+          sha256sum "$ARTIFACT.tar.gz" > "$ARTIFACT.tar.gz.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT }}
           path: |
-            dist/sysnow
-            dist/sysnow.sha256
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
           if-no-files-found: error
           compression-level: 0
 
@@ -100,9 +101,7 @@ jobs:
         run: |
           mkdir -p release
           for artifact in artifacts/sysnow-linux-*; do
-            name=$(basename "$artifact")
-            mv "$artifact/sysnow" "release/$name"
-            (cd release && sha256sum "$name" > "$name.sha256")
+            cp "$artifact/"*.tar.gz "$artifact/"*.tar.gz.sha256 release/
           done
 
       - name: Upload to published release
@@ -135,7 +134,7 @@ jobs:
 
       - name: Generate metadata and validate package
         run: |
-          cp artifacts/sysnow-linux-x64-glibc/sysnow dist/aur/sysnow-linux-x64-glibc
+          cp artifacts/sysnow-linux-x64-glibc/sysnow-linux-x64-glibc.tar.gz dist/aur/
           cp LICENSE dist/aur/LICENSE
           docker run --rm -v "$PWD/dist/aur:/work" archlinux:base-devel bash -euc '
             useradd -m builder
