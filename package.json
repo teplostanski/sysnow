@@ -1,6 +1,6 @@
 {
   "name": "sysnow",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "A lightweight Linux CLI that brings distro details, CPU, memory, swap, and disk usage into one clear view.",
   "license": "MIT",
   "author": "Teplostanski Igor (https://github.com/teplostanski)",
